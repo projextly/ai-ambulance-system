@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Driver Dashboard | AI Ambulance System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
+    <script src="{{ url_for('static', filename='js/theme-switcher.js') }}"></script>
+    <style>
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        header {
+            background: var(--header-bg);
+            color: white;
+            padding: 16px 24px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-weight: 700;
+            font-size: 1.125rem;
+        }
+
+        .driver-badge {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 4px 12px;
+            border-radius: 99px;
+            font-size: 0.875rem;
+            font-weight: 500;
+        }
+
+        .main-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 360px;
+            background: var(--card-bg);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 24px;
+            gap: 24px;
+            overflow-y: auto;
+            z-index: 50;
+        }
+
+        #map {
+            flex: 1;
+            background: #e5e7eb;
+            z-index: 1;
+        }
+
+        .card {
+            background: var(--bg);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border);
+        }
+
+        .card-title {
+            font-size: 0.875rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-light);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .controls-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 0.9375rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .btn-gps { background: var(--primary); color: white; }
+        .btn-gps:hover { background: #1d4ed8; }
+
+        .btn-hospital { background: white; color: var(--text-main); border: 1px solid #e2e8f0; }
+        .btn-hospital:hover { background: #f1f5f9; }
+
+        .btn-complete { background: var(--success); color: white; display: none; margin-top: 12px; }
+        .btn-complete:hover { background: #059669; }
+
+        #hospital-list {
+            display: none;
+            margin-top: 8px;
+        }
+
+        .hospital-item {
+            background: var(--card-bg);
+            padding: 12px;
+            border-radius: 12px;
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .hospital-item:hover {
+            border-color: var(--primary);
+        }
+
+        .hospital-name { font-weight: 600; font-size: 0.9375rem; margin-bottom: 4px; }
+        .hospital-dist { font-size: 0.8125rem; color: var(--text-light); }
+
+        /* Emergency Alert Modal */
+        #requestModal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+
+        .modal-content {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 24px;
+            text-align: center;
+            max-width: 420px;
+            width: 90%;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border);
+            animation: alert-pop 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            color: var(--text-main);
+        }
+
+        @keyframes alert-pop {
+            from { transform: scale(0.8); opacity: 0; }
+            to { transform: scale(1); opacity: 1; }
+        }
+
+        .modal-icon {
+            font-size: 48px;
+            margin-bottom: 24px;
+            animation: pulse-ring 1.5s infinite;
+        }
+
+        @keyframes pulse-ring {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        .modal-btns { display: flex; gap: 12px; margin-top: 32px; }
+        .btn-accept { background: var(--success); color: white; flex: 2; }
+        .btn-reject { background: #f1f5f9; color: var(--text-light); flex: 1; }
+
+        .btn-home {
+            text-decoration: none;
+            color: white;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px 16px;
+            border-radius: 99px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .btn-home:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+
+
+        @media (max-width: 768px) {
+            .sidebar { width: 100%; height: 40%; border-right: none; border-top: 1px solid var(--border); order: 2; }
+            .main-layout { flex-direction: column; }
+            #map { order: 1; }
+        }
+
+        /* Dark mode map adjustment removed in favor of true dark tiles */
+        /* Ambulance & Patient Marker Styles */
+        .ambulance-marker-container, .patient-marker-container {
+            position: relative;
+            width: 40px;
+            height: 40px;
+        }
+
+        .ambulance-icon-inner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 32px;
+            height: 32px;
+            background: #ef4444; /* Emergency Red */
+            color: white;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+            box-shadow: 0 4px 10px rgba(239, 68, 68, 0.4);
+            z-index: 5;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .patient-marker-container {
+        }
+
+        .patient-pulse {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 32px;
+            height: 32px;
+            background: rgba(59, 130, 246, 0.4);
+            border-radius: 50%;
+            animation: patient-ripple 1.5s ease-out infinite;
+        }
+
+        .patient-icon-inner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 24px;
+            height: 24px;
+            background: var(--primary);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            border: 2px solid white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            z-index: 2;
+        }
+
+        @keyframes patient-ripple {
+            0% { width: 32px; height: 32px; opacity: 1; }
+            100% { width: 80px; height: 80px; opacity: 0; }
+        }
+
+        #patient-card {
+            display: none;
+            background: linear-gradient(135deg, var(--primary), #1d4ed8);
+            color: white;
+            border: none;
+        }
+
+        #patient-card .card-title {
+            color: rgba(255, 255, 255, 0.9);
+        }
+
+        .patient-info-row {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 0.9375rem;
+        }
+
+        .patient-info-label { opacity: 0.8; }
+        .patient-info-value { font-weight: 600; }
+
+        .patient-badge {
+            background: #fef2f2;
+            color: #ef4444;
+            padding: 4px 12px;
+            border-radius: 99px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
+        .feedback-item {
+            padding: 12px;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.875rem;
+        }
+        .feedback-item:last-child { border-bottom: none; }
+        .feedback-stars { color: #f59e0b; margin-bottom: 4px; }
+        .feedback-comment { color: var(--text-main); font-style: italic; font-size: 0.8125rem; }
+        .feedback-date { font-size: 0.75rem; color: var(--text-light); margin-top: 4px; }
+    </style>
+</head>
+<body onload="initDriverDashboard()">
+
+<header>
+    <div class="header-title">
+        <a href="/" class="btn-home" style="margin-right: 12px;">🏠 Home</a>
+        🚑 SmartAid Dispatch
+    </div>
+    <div style="display: flex; align-items: center;">
+        <div class="driver-badge">Driver ID: <span id="display_id"></span></div>
+    </div>
+</header>
+
+<div class="main-layout">
+    <div class="sidebar">
+        <div class="card" id="patient-card">
+            <div class="card-title">🚨 Active Mission</div>
+            <div class="patient-info-row">
+                <span class="patient-info-label">Request ID:</span>
+                <span class="patient-info-value" id="patient_request_id">#---</span>
+            </div>
+            <div class="patient-info-row">
+                <span class="patient-info-label">Status:</span>
+                <span class="patient-badge">On Route</span>
+            </div>
+            <div class="patient-info-row" style="margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 12px;">
+                <span class="patient-info-label">Distance:</span>
+                <span class="patient-info-value" id="patient_distance">Calculating...</span>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-title">📍 Dispatch Controls</div>
+            <div class="controls-grid">
+                <button class="btn-gps" id="gpsBtn" onclick="toggleGPS()">
+                    <span>📡</span> Enable GPS Tracking
+                </button>
+                <button class="btn-hospital" id="hospitalBtn" onclick="findHospital()">
+                    <span>🏥</span> Nearby Hospitals
+                </button>
+                <button class="btn-complete" id="completeBtn" onclick="completeTrip()">
+                    <span>✅</span> Finish Current Trip
+                </button>
+            </div>
+        </div>
+
+        <div class="card" id="feedback-card">
+            <div class="card-title">⭐ Recent Feedback</div>
+            <div id="feedback-list" style="max-height: 250px; overflow-y: auto;">
+                <p style="font-size: 0.8125rem; color: var(--text-light); text-align: center; padding: 20px;">Loading feedback...</p>
+            </div>
+        </div>
+
+        <div id="hospital-list">
+            <div class="card-title" style="margin-bottom: 12px;">🏥 Nearby Facilities</div>
+            <div id="hospitals-container">
+                <!-- Sorted hospital items -->
+            </div>
+        </div>
+    </div>
+
+    <div id="map"></div>
+</div>
+
+<div id="requestModal">
+    <div class="modal-content">
+        <div class="modal-icon">🚨</div>
+        <h2 style="margin: 0 0 12px 0;">New Emergency</h2>
+        <p style="color: var(--text-light); line-height: 1.5;">A patient requires immediate assistance. Please respond promptly.</p>
+        <div class="modal-btns">
+            <button class="btn-accept" onclick="respondRequest(true)">Accept Mission</button>
+            <button class="btn-reject" onclick="respondRequest(false)">Reject</button>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/driver.js') }}"></script>
+
+</body>
+</html>

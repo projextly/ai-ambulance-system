@@ -1,0 +1,45 @@
+/* Global Theme Variables */
+:root {
+    /* Light Theme (Default) */
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text-main: #334155;
+    --text-light: #64748b;
+    --border: #e2e8f0;
+    --primary: #2563eb;
+    --primary-light: #dbeafe;
+    --secondary: #0f172a;
+    --emergency: #ef4444;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --panel-bg: #ffffff;
+    --header-bg: #1e293b;
+    --input-bg: #ffffff;
+}
+
+[data-theme="dark"] {
+    /* Dark Theme */
+    --bg: #0f172a;
+    --card-bg: #1e293b;
+    --text-main: #f1f5f9;
+    --text-light: #94a3b8;
+    --border: #334155;
+    --primary: #3b82f6;
+    --primary-light: rgba(59, 130, 246, 0.1);
+    --secondary: #f8fafc;
+    --emergency: #f87171;
+    --success: #34d399;
+    --warning: #fbbf24;
+    --panel-bg: #1e293b;
+    --header-bg: #020617;
+    --input-bg: #0f172a;
+}
+
+/* Transition for smooth theme switching */
+body {
+    transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.action-card, .info-card, .card, .modal-content, input, button, header, .sidebar {
+    transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease, box-shadow 0.3s ease;
+}

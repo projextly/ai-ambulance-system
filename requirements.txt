@@ -1,0 +1,5 @@
+flask
+pymysql
+mysql-connector-python
+requests
+geopy

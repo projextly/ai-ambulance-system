@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Request Ambulance | AI Ambulance System</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/themes.css') }}">
+    <script src="{{ url_for('static', filename='js/theme-switcher.js') }}"></script>
+    <style>
+        :root {
+            /* Using global theme variables */
+            --emergency-hover: #dc2626;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        header {
+            width: 100%;
+            background: var(--card-bg);
+            padding: 24px;
+            text-align: center;
+            border-bottom: 1px solid var(--border);
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+        }
+
+        .header-content h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .main-content {
+            width: 100%;
+            max-width: 600px;
+            padding: 40px 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 32px;
+        }
+
+        .info-card {
+            text-align: center;
+        }
+
+        .info-card p {
+            font-size: 1.125rem;
+            color: var(--text-light);
+            line-height: 1.6;
+            margin: 0;
+        }
+
+        #map-container {
+            position: relative;
+            width: 100%;
+            height: 360px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            border: 4px solid var(--card-bg);
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-hint {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(4px);
+            color: white;
+            padding: 8px 16px;
+            border-radius: 99px;
+            font-size: 0.8125rem;
+            font-weight: 500;
+            z-index: 1000;
+            white-space: nowrap;
+        }
+
+        .action-area {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #reqBtn {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            border: none;
+            border-radius: 16px;
+            background: var(--emergency);
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 10px 15px -3px rgba(239, 68, 68, 0.3);
+            text-transform: uppercase;
+            letter-spacing: 0.025em;
+        }
+
+        #reqBtn:hover {
+            background: var(--emergency-hover);
+            transform: translateY(-2px);
+            box-shadow: 0 20px 25px -5px rgba(239, 68, 68, 0.4);
+        }
+
+        #reqBtn:disabled {
+            background: #94a3b8;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        #status {
+            font-weight: 600;
+            font-size: 0.9375rem;
+            text-align: center;
+            min-height: 24px;
+        }
+
+        .status-searching { color: var(--primary); animation: pulse 1.5s infinite; }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        footer {
+            margin-top: auto;
+            padding: 40px;
+            color: var(--text-light);
+            font-size: 0.875rem;
+        }
+
+        .btn-home {
+            position: absolute;
+            left: 24px;
+            top: 50%;
+            transform: translateY(-50%);
+            text-decoration: none;
+            color: var(--text-main);
+            font-weight: 600;
+            font-size: 0.875rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 16px;
+            border-radius: 99px;
+            border: 1px solid var(--border);
+            transition: all 0.2s;
+        }
+
+        .btn-home:hover {
+            background: var(--bg);
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        /* Dark mode map brightness adjustment */
+        [data-theme="dark"] .leaflet-layer,
+        [data-theme="dark"] .leaflet-control-zoom-in,
+        [data-theme="dark"] .leaflet-control-zoom-out,
+        [data-theme="dark"] .leaflet-container {
+            filter: invert(100%) hue-rotate(180deg) brightness(95%) contrast(90%);
+        }
+
+        header {
+            position: relative;
+        }
+    </style>
+</head>
+<body onload="initRequestPage()">
+
+<header>
+    <a href="/" class="btn-home"><span>🏠</span> Home</a>
+    <div class="header-content">
+        <h1>🚑 SmartAid Emergency</h1>
+    </div>
+</header>
+
+<div class="main-content">
+    <div class="info-card">
+        <p>Confirm your pickup location on the map below to request the nearest life-saving assistance.</p>
+    </div>
+
+    <div id="map-container">
+        <div id="map"></div>
+        <div class="map-hint">📍 Drag the pin or tap to adjust location</div>
+    </div>
+
+    <div class="action-area">
+        <button id="reqBtn" onclick="requestAmbulance()">Request Ambulance Now</button>
+        <div id="status"></div>
+    </div>
+</div>
+
+<footer>&copy; 2026 AI Ambulance System. Available 24/7.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="{{ url_for('static', filename='js/patient.js') }}"></script>
+
+</body>
+</html>
